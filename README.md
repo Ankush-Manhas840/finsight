@@ -6,7 +6,7 @@ Ask questions about Indian listed companies in plain English, for example *"Comp
 - numbers **calculated by code**, not guessed by the AI,
 - a **measured accuracy score**, checked against a hand-made answer key.
 
-> **Status: in progress (Week 1 of 8).** This is a learning project, built day by day from 1 November to 31 December 2026. The parts marked ✅ below work today. The rest is planned, and the empty files in `src/` are placeholders for it. See [Progress](#progress) for exactly what is done.
+> **Status: in progress.** This is a learning project, built from 1 November to 31 December 2026. Since 13 November the first working RAG runs from the command line: it searches all 12 reports and answers with page citations. The parts marked ✅ below work today. The rest is planned, and the empty files in `src/` are placeholders for it. See [Progress](#progress) for exactly what is done.
 
 ---
 
@@ -41,6 +41,9 @@ flowchart LR
 | Answer key | [`eval/ground_truth.csv`](eval/ground_truth.csv) | 24 correct values for 3 companies, each with the page it came from (details below) |
 | Meaning search | [`notebooks/02_embeddings.ipynb`](notebooks/02_embeddings.ipynb) | Turns sentences into embeddings, compares meanings, and expands finance short forms |
 | Data sources | [`data/SOURCES.md`](data/SOURCES.md) | Where each report was downloaded from, and the traps found in each PDF |
+| Cutting reports into pieces | [`src/ingest.py`](src/ingest.py) | Reads all 12 PDFs (3,629 pages) and cuts them into 24,659 pieces of 800 characters, each labelled with company, year and page |
+| Search index | [`src/vectorstore.py`](src/vectorstore.py) | Turns every piece into an embedding and stores it in a Chroma database |
+| First RAG | [`src/rag.py`](src/rag.py) | Finds the 5 closest pieces, then Gemini answers only from them, cites the page, or says "Not found in the reports" |
 
 ---
 
@@ -144,11 +147,13 @@ data/raw/bajaj_FY2023.pdf     ...    data/raw/bajaj_FY2026.pdf
 **4. Try it**
 
 - Ask Gemini a question: `python -m src.llm`
+- Build the search index (once): `python -m src.ingest`, then `python -m src.vectorstore`
+- Ask the reports a question: `python -m src.rag "What was Bajaj Auto's revenue in FY2025?"`
 - Open the notebooks: run `jupyter notebook`, then open the files in `notebooks/` in order (01, 02, 03)
 
 The first run of `02_embeddings.ipynb` downloads a small embedding model (about 90 MB).
 
-Coming later: building the search index, asking questions from the command line, running the accuracy tests, and the web app.
+Coming later: the accuracy tests and the web app.
 
 ---
 
@@ -158,9 +163,9 @@ Coming later: building the search index, asking questions from the command line,
 finsight/
 ├── src/                  Main code
 │   ├── llm.py            ✅ Talks to Gemini
-│   ├── ingest.py         Planned: split PDFs into chunks
-│   ├── vectorstore.py    Planned: store and search embeddings
-│   ├── rag.py            Planned: search, then answer with page citations
+│   ├── ingest.py         ✅ Reads PDFs and cuts them into labelled pieces
+│   ├── vectorstore.py    ✅ Stores and searches embeddings (Chroma)
+│   ├── rag.py            ✅ Searches, then answers with page citations
 │   ├── agent.py          Planned: the agent that picks tools
 │   ├── verify.py         Planned: check answer numbers against the report
 │   ├── tools/            Planned: search, calculator and chart tools
@@ -189,9 +194,9 @@ Green boxes are built, grey boxes are planned.
 ```mermaid
 flowchart LR
     PDF["Annual report PDFs<br/>3 companies × 4 years"]:::done --> READ["Read text and tables<br/>pypdf, then Docling"]:::done
-    READ --> CHUNK["Split into chunks<br/>labelled company, year, page"]:::todo
+    READ --> CHUNK["Split into chunks<br/>labelled company, year, page"]:::done
     CHUNK --> EMB["Turn chunks into embeddings"]:::done
-    EMB --> VDB[("Vector database<br/>Chroma, then Qdrant")]:::todo
+    EMB --> VDB[("Vector database<br/>Chroma now, Qdrant later")]:::done
     CHUNK --> KW[("Keyword index<br/>BM25")]:::todo
 
     classDef done fill:#d4edda,stroke:#28a745,color:#000
@@ -266,6 +271,8 @@ This table will be filled in as each version is built and tested.
 | v3 | Filters + keyword search + reranking | | | |
 | v4 | Agent + calculator + number check | | | |
 
+**First check of v1 (13 November, 4 questions): 2 of 4 right.** Bajaj's FY2025 revenue was correct, and a question about Tesla was correctly answered "Not found in the reports". Maruti's profit came from the FY2026 report, where the FY2025 number is restated after a merger, and Mahindra's revenue was not found because number tables make poor embeddings. Gemini answered correctly from what it was given every time; both failures are in **search**. Details in [LEARNINGS.md](LEARNINGS.md). The full test set comes next.
+
 ---
 
 ## Progress
@@ -284,10 +291,10 @@ The study material for each day is in [RESOURCES.md](RESOURCES.md).
 ### Week 2: LangChain and the first RAG
 - [ ] **Nov 8:** LangChain chat model
 - [x] **Nov 9:** PDF loading notebook (*done early with pypdf; LangChain loader still to try*)
-- [ ] **Nov 10:** Chunking with labels
-- [ ] **Nov 11:** Chroma vector database
-- [ ] **Nov 12:** RAG with page citations
-- [ ] **Nov 13:** Command-line questions and first failure log
+- [x] **Nov 10:** Chunking with labels
+- [x] **Nov 11:** Chroma vector database
+- [x] **Nov 12:** RAG with page citations
+- [x] **Nov 13:** Command-line questions and first failure log
 - [ ] **Nov 14:** *Buffer*
 
 ### Week 3: Measuring accuracy
